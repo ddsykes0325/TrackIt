@@ -1,19 +1,27 @@
-# TrackIt
+﻿# TrackIt
 
 TrackIt is a lost-and-found web app prototype. It helps people report missing belongings, search for found items, and arrange returns.
 
-## What the prototype does
+## Run locally
 
-- Create lost and found reports with photos, a public search area, and optional private location details.
-- Browse and filter listings by keyword, category, report type, and date.
-- Track reports and item claims, record pickup plans, and mark items as returned.
-- Add a FedEx or UPS tracking number to a shipped claim. In-app carrier lookups require developer credentials.
+Open `index.html` in a browser for the browser-only prototype. It includes sample listings and bundled photos.
+
+For account creation, sign-in, and in-app carrier status, run the local Python server from the repository root:
+
+```sh
+python server.py
+```
+
+Open [TrackIt locally](http://127.0.0.1:8000/). The server uses the Python standard library. See [Shipment tracking setup](SHIPMENT-TRACKING.md) for FedEx and UPS credentials.
+
+## What you can try
+
+- Submit a lost or found report with a photo, a public area, and an optional private location.
+- Search, sort, and filter photo-backed listings, then open an item’s details.
+- Track a claim, arrange a police station pickup, or record a shipment with FedEx or UPS.
 - Print a report or save it as a PDF.
+- Create and sign in to a local account through the Python server.
 
-## Project status
-
-The prototype uses HTML, CSS, and JavaScript, with a local Python server for account creation and carrier API requests. Reports, claims, and demo messages are stored in the current browser. Messaging and email signups demonstrate the interface and save data locally.
-
-The runnable prototype is maintained separately in the development workspace. This repository currently serves as a project overview.
+Reports, claims, feedback, and demo messages stay in browser storage. Accounts are stored on the local server. The file preview and local server use separate browser storage. The email signup and messaging flows demonstrate local saving.
 
 Built by David Sykes.
