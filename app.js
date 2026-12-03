@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const themeToggle = document.querySelector("#theme-toggle");
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -471,150 +471,18 @@ function updateHeaderZip() {
 
 let signupNotice = "";
 
-async function accountRequest(action, data = {}) {
-  const response = await fetch(`/api/account/${action}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch {
-    throw new Error("Start the TrackIt server to use accounts.");
-  }
-  if (!response.ok) throw new Error(result.error || "The account request could not be completed.");
-  return result.account;
-}
-
-function account(signingIn) {
-  const viaServer = location.protocol !== "file:";
-  main.innerHTML = `<section class="narrow">
-    <a class="text-link" href="#profile">Back to Profile</a>
-    ${heading(signingIn ? "Sign in to TrackIt" : "Create a TrackIt account", "Use an email address and password to access your local TrackIt account.")}
-    <div id="account-content" class="panel">
-      ${viaServer ? "" : `<div class="account-preview-notice">
-        <p class="muted">You’re viewing the file preview. Open the local server to fill out this form.</p>
-        <a class="btn primary" href="http://127.0.0.1:8000/#account${signingIn ? "/signin" : ""}">Open the working account form</a>
-        <details><summary>Server setup</summary><p>From the TrackIt prototype folder, run <code>python server.py</code>.</p></details>
-      </div>`}
-      <form class="signup-form account-form" aria-describedby="account-note">
-        <fieldset${viaServer ? "" : " disabled"}>
-          <legend>${signingIn ? "Sign-in details" : "Account details"}</legend>
-          ${signingIn ? "" : `<label>Display name<input name="displayName" autocomplete="nickname" maxlength="40" required placeholder="e.g. Alex Morgan" value="${safe(state.displayName)}"></label>`}
-          <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required placeholder="you@example.com" value="${safe(state.signupEmail)}"></label>
-          <label for="account-password">Password</label>
-          <div class="account-password">
-            <input id="account-password" type="password" name="password" autocomplete="${signingIn ? "current-password" : "new-password"}" maxlength="128"${signingIn ? "" : ' minlength="12" aria-describedby="account-password-hint"'} required>
-            <button type="button" class="btn secondary" id="account-password-toggle" aria-controls="account-password${signingIn ? "" : " account-confirm-password"}">Show password</button>
-          </div>
-          ${signingIn ? "" : `<small id="account-password-hint">Use at least 12 characters.</small>
-            <label>Confirm password<input id="account-confirm-password" type="password" name="confirmation" autocomplete="new-password" maxlength="128" required aria-describedby="account-password-error"></label>
-            <p class="error" id="account-password-error" role="alert"></p>`}
-        </fieldset>
-        <p class="muted" id="account-note">Your account is saved on the local TrackIt server. Reports and claims stay in the browser where you created them.</p>
-        <p class="error" role="alert"></p>
-        <div class="actions"><button class="btn primary" type="submit"${viaServer ? "" : " disabled"}>${signingIn ? "Sign in" : "Create account"}</button>
-          ${button(signingIn ? "account" : "account/signin", signingIn ? "Create an account" : "Sign in instead", "secondary")}</div>
-      </form>
-    </div>
-  </section>`;
-  if (!viaServer) return;
-  const content = main.querySelector("#account-content");
-  const form = content.querySelector("form");
-  const password = form.elements.password;
-  const confirmation = form.elements.confirmation;
-  const confirmError = form.querySelector("#account-password-error");
-  const toggle = form.querySelector("#account-password-toggle");
-  toggle.addEventListener("click", () => {
-    const show = password.type === "password";
-    password.type = show ? "text" : "password";
-    if (confirmation) confirmation.type = password.type;
-    toggle.textContent = show ? "Hide password" : "Show password";
-  });
-  if (confirmation) {
-    const clearMismatch = () => {
-      confirmError.textContent = "";
-      confirmation.removeAttribute("aria-invalid");
-    };
-    password.addEventListener("input", clearMismatch);
-    confirmation.addEventListener("input", clearMismatch);
-  }
-  const showAccount = (user, message = "") => {
-    if (!content.isConnected) return;
-    main.querySelector("h1").textContent = "Your TrackIt account";
-    document.title = "Your TrackIt account | TrackIt";
-    content.innerHTML = `<h2>${safe(user.name)}</h2><p class="muted">${safe(user.email)}</p>
-      <p class="message-status" role="status">${safe(message || "You’re signed in.")}</p>
-      <p class="error" role="alert"></p>
-      <div class="actions">${button("profile", "Open Profile", "primary")}<button type="button" class="btn secondary" id="account-signout">Sign out</button></div>`;
-    if (message) {
-      const status = content.querySelector(".message-status");
-      status.tabIndex = -1;
-      status.focus();
-    }
-    const signout = content.querySelector("#account-signout");
-    signout.addEventListener("click", async () => {
-      signout.disabled = true;
-      try {
-        await accountRequest("signout");
-        if (content.isConnected) {
-          if (location.hash === "#account/signin") account(true);
-          else location.hash = "account/signin";
-        }
-      } catch (error) {
-        content.querySelector(".error").textContent = error.message;
-        signout.disabled = false;
-      }
-    });
-  };
-  const errorLine = form.querySelector(":scope > .error");
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    const name = form.elements.displayName?.value.trim();
-    if (!signingIn && !name) {
-      errorLine.textContent = "Enter a display name.";
-      form.elements.displayName.focus();
-      return;
-    }
-    if (confirmation && password.value !== confirmation.value) {
-      confirmError.textContent = "The passwords don’t match.";
-      confirmation.setAttribute("aria-invalid", "true");
-      confirmation.focus();
-      return;
-    }
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    errorLine.textContent = "";
-    try {
-      const user = await accountRequest(signingIn ? "signin" : "create", {
-        name, email: form.elements.email.value.trim(), password: password.value
-      });
-      showAccount(user, signingIn ? "Signed in." : "Account created. You’re signed in.");
-    } catch (error) {
-      errorLine.textContent = error.message;
-    } finally {
-      submit.disabled = false;
-    }
-  });
-  accountRequest("session").then(user => {
-    if (user && form.isConnected) showAccount(user);
-  }).catch(() => {});
-}
-
 function signup() {
   const hasSignup = Boolean(state.signupEmail);
   main.innerHTML = `<section class="narrow">
     <a class="text-link" href="#profile">Back to Profile</a>
-    ${heading(hasSignup ? "Sign-up details" : "Sign up for TrackIt", hasSignup ? "Update the name and email saved with your profile." : "Create a profile to keep your TrackIt details in one place.")}
+    ${heading(hasSignup ? "Profile sign-up details" : "Create your TrackIt profile", hasSignup ? "Update the name and email saved with your profile." : "Save your display name and email for this browser.")}
     <form class="panel signup-form" aria-describedby="signup-note">
       <label>Display name<input name="displayName" autocomplete="nickname" maxlength="40" required placeholder="e.g. Alex M." value="${safe(state.displayName)}"></label>
       <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required value="${safe(state.signupEmail)}" placeholder="you@example.com"></label>
-      <p class="muted" id="signup-note">Your profile and email are saved in this browser. This form is separate from the email updates signup.</p>
+      <p class="muted" id="signup-note">Your profile and email stay in this browser. This profile works on this device and is separate from email updates.</p>
       <p class="error" role="alert"></p>
-      <div class="actions"><button type="submit" class="btn primary">${hasSignup ? "Save changes" : "Sign up"}</button>${button("profile", "Cancel", "secondary")}</div>
+      <div class="actions"><button type="submit" class="btn primary">${hasSignup ? "Save changes" : "Create profile"}</button>${button("profile", "Cancel", "secondary")}</div>
     </form>
-    <p><a class="text-link" href="#account">Create an account with a password</a></p>
   </section>`;
   const form = main.querySelector(".signup-form");
   form.addEventListener("submit", event => {
@@ -669,7 +537,7 @@ function profile() {
       <div>${profileForm()}<p class="muted profile-storage-note">Changes are saved in this browser.</p></div>
     </div>` : `<div class="panel profile-setup">
       ${namePreview}
-      <div>${profileForm(true)}<p class="muted profile-storage-note">Your profile is saved in this browser.</p><p class="profile-storage-note"><a class="text-link" href="#signup">Sign up with an email address</a></p></div>
+      <div>${profileForm(true)}<p class="muted profile-storage-note">Your profile is saved in this browser.</p><p class="profile-storage-note"><a class="text-link" href="#account">Sign up with an email address</a></p></div>
     </div>`}
     <p class="message-status" id="profile-status" role="status">${safe(signupNotice)}</p>
     <section class="panel profile-panel"><h2>Your activity</h2>
@@ -680,8 +548,7 @@ function profile() {
       <a class="text-link" href="#reports">View My Reports and claims</a>
     </section>
     <section class="panel profile-panel"><h2>Settings</h2>
-      <p><a class="text-link" href="#account">Create an account or sign in</a></p>
-      ${displayName ? `<p><a class="text-link" href="#signup">${state.signupEmail ? "Manage sign-up details" : "Sign up with an email address"}</a></p>` : ""}
+      ${displayName ? `<p><a class="text-link" href="#account">${state.signupEmail ? "Manage sign-up details" : "Sign up with an email address"}</a></p>` : ""}
       <details class="location-settings"><summary>Location privacy</summary>
         <p>Listings and maps use the public area you choose. Exact locations are saved in this browser for your reference. To review a location, open a listing in My Reports and select Manage report location.</p>
       </details>
@@ -882,35 +749,9 @@ function shipmentTrackingLink(shipment) {
   url.searchParams.set(carrier.parameter, shipment.trackingNumber);
   return `<h3>Return shipment</h3><p>${carrier.name} tracking number <strong>${safe(shipment.trackingNumber)}</strong></p>
     <div class="actions">
-      ${location.protocol === "file:" ? "" : '<button class="btn primary" id="check-tracking" type="button">Check shipment status</button>'}
       <a class="btn secondary" href="${safe(url.href)}" target="_blank" rel="noopener noreferrer">Track on ${carrier.name}</a>
     </div>
-    ${location.protocol === "file:" ? '<p class="muted">Open TrackIt through its local server to check carrier status here.</p>' : '<p class="message-status" id="carrier-status" role="status"></p>'}`;
-}
-
-function bindShipmentTracking(shipment) {
-  const check = main.querySelector("#check-tracking");
-  if (!check) return;
-  const status = main.querySelector("#carrier-status");
-  check.addEventListener("click", async () => {
-    check.disabled = true;
-    status.textContent = "Checking with the carrier…";
-    try {
-      const response = await fetch("/api/tracking", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(shipment)
-      });
-      const result = await response.json();
-      status.textContent = response.ok
-        ? `${result.environment === "sandbox" ? "Sandbox status: " : "Carrier status: "}${result.status}`
-        : result.error || "Tracking is unavailable. Use the carrier tracking link.";
-    } catch {
-      status.textContent = "Tracking is unavailable. Use the carrier tracking link.";
-    } finally {
-      check.disabled = false;
-    }
-  });
+    <p class="muted">Open the carrier?s tracking page to see the latest shipment status.</p>`;
 }
 
 function claimPage(item) {
@@ -952,7 +793,6 @@ function claimPage(item) {
       <p class="message-status" role="status"></p>
       <div class="actions">${button("reports", "View My Reports", "secondary")}</div>
     </div></section>`;
-  bindShipmentTracking(claim?.shipment);
   const claimForm = main.querySelector(".claim-form");
   if (claimForm?.dataset.step === "approve") {
     const pickupType = claimForm.elements.pickupType;
@@ -1162,7 +1002,7 @@ function route() {
   if (page === "main") { main.focus(); return; }
   releaseReportPreview();
   const item = all().find(entry => entry.id === id);
-  const active = ({ report: "home", submitted: "reports", claim: "reports", item: source !== "search" && item && state.reports.includes(item) ? "reports" : "search", compose: "messages", chat: "messages" })[page] || page || "home";
+  const active = ({ signup: "account", report: "home", submitted: "reports", claim: "reports", item: source !== "search" && item && state.reports.includes(item) ? "reports" : "search", compose: "messages", chat: "messages" })[page] || page || "home";
   document.querySelectorAll("[data-nav]").forEach(link => {
     if (link.dataset.nav === active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -1178,8 +1018,8 @@ function route() {
       break;
     case "reports": reports(); break;
     case "profile": profile(); break;
-    case "signup": signup(); break;
-    case "account": account(id === "signin"); break;
+    case "signup":
+    case "account": signup(); break;
     case "contact": contact(); break;
     case "messages": messages(); break;
     case "compose": compose(); break;
